@@ -390,8 +390,16 @@ namespace DoujieHub
                 Fs.EnsureDir(work);
                 ZipFile.ExtractToDirectory(zipPath, work);
 
-                string newDll = Directory.GetFiles(work, "dxgi.dll", SearchOption.AllDirectories).FirstOrDefault();
                 string newStuff = Directory.GetDirectories(work, "menyooStuff", SearchOption.AllDirectories).FirstOrDefault();
+
+                // v3.5.0 起包里带三个构建：bins\trainer（纯修改器）、bins\online（只联机）、bins\both（两者都要，
+                // 还得配 relay\menyoo-relay.exe）。启动器按 mods\ 文件夹模式装的是修改器，取 trainer 那份，
+                // 保持原来的单人修改器行为；老包只有根目录一个 dxgi.dll，往下兜底。
+                // 注意压缩包外面还套了一层版本目录，路径要按 menyooStuff 所在的那层算。
+                string pkgRoot = newStuff != null ? (Path.GetDirectoryName(newStuff) ?? work) : work;
+                string newDll = Path.Combine(pkgRoot, "bins", "trainer", "dxgi.dll");
+                if (!File.Exists(newDll)) newDll = Path.Combine(pkgRoot, "dxgi.dll");
+                if (!File.Exists(newDll)) newDll = Directory.GetFiles(work, "dxgi.dll", SearchOption.AllDirectories).FirstOrDefault();
                 if (newDll == null || newStuff == null)
                 {
                     result.Message = "压缩包里没有找到 dxgi.dll 或 menyooStuff。";

@@ -603,20 +603,6 @@ namespace DoujieHub
             return result;
         }
 
-        /// <summary>XeSS 外挂解锁器的菜单键有没有和游戏按键撞上（「自动」档靠它决定关不关）。</summary>
-        internal static bool MfgKeyClashes(MainWindow win, string coreId)
-        {
-            try
-            {
-                foreach (Conflict c in ScanFor(win, coreId))
-                {
-                    if (c.Kind != "占用菜单呼出键" || c.Detail == null) continue;
-                    if (c.Detail.IndexOf("XeSS 外挂解锁器菜单", StringComparison.Ordinal) >= 0) return true;
-                }
-            }
-            catch (Exception) { }
-            return false;
-        }
 
         private static string CtxOf(string bindingKey)
         {
@@ -666,21 +652,6 @@ namespace DoujieHub
                 list.Add(new KeyValuePair<string, string>("F9", "LARP 性能面板"));
             }
 
-            // XeSS 外挂解锁器的菜单键从它自己的配置文件里读，不再写死成 Backspace。
-            // 「自动」档就是靠这里报出来的冲突决定关不关，所以除了「关闭」都要列出来。
-            if (MfgUnlocker.NormalizeMode(Win.Prefs.Get(UpscalePage.PrefEnvMfgUnlocker)) != MfgUnlocker.ModeOff)
-            {
-                try
-                {
-                    MfgUnlocker.Mount mount = MfgUnlocker.Probe(Win.Paths, CoreId);
-                    if (mount != null && mount.HasUnlocker)
-                        list.Add(new KeyValuePair<string, string>(MfgUnlocker.KeyName(mount.ToggleKey), "XeSS 外挂解锁器菜单"));
-                }
-                catch (Exception)
-                {
-                    // 读不到就当作没挂
-                }
-            }
 
             try
             {

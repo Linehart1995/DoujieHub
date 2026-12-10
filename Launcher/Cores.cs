@@ -1606,40 +1606,6 @@ namespace DoujieHub
                 // 内核接管失败时保持原计划（按 LARP 启动），不要因为它起不了游戏。
             }
 
-            // XeSS 外挂解锁器放在最后注入：ApplyToPlan 会把非内置 larp 内核的 LARP_* 变量整段清掉，
-            // 放在它前面写的话，除了内置 larp 之外的所有内核都收不到这个开关。
-            //
-            // 例外：Nerr v5 和 LARP 1.3.0 Mousse 自己在翻译器里处理多帧生成解锁
-            //（Nerr 只认 runtime\bin\mfg\mfgunlocker.dll 且不写 LARP_MFG_UNLOCKER；
-            //  Mousse 包自带 xemfg，界面完全不写 MFG 相关变量），通用注入对它们必须让位，
-            //  否则会把它们不认的变量塞进去。
-            try
-            {
-                if (plan == null || paths == null || prefs == null) return;
-                if (string.IsNullOrEmpty(activeId)) activeId = new CoreManager(paths).ActiveId;
-                InstalledCore active = new CoreManager(paths).Find(activeId);
-                if (active != null && (NerrV5.IsV5(active.Root) || LarpMousse130.Is130(active.Root))) return;
-
-                MfgUnlocker.Mount mount = MfgUnlocker.Probe(paths, activeId);
-
-                // 解锁器退出时会把它自己面板里的菜单键写回 RTX40MFG-UI.ini，
-                // 所以启动前按启动器记住的键再写一遍 —— 否则在游戏运行中改的键会被它覆盖掉。
-                string savedKey = prefs.Get(UpscalePage.PrefMfgToggleKey);
-                int savedVk;
-                if (mount != null && mount.HasUnlocker && !string.IsNullOrEmpty(mount.IniPath) &&
-                    int.TryParse(savedKey, NumberStyles.Integer, CultureInfo.InvariantCulture, out savedVk) &&
-                    savedVk > 0 && savedVk < 0xFF)
-                {
-                    MfgUnlocker.WriteToggleKey(mount.IniPath, savedVk);
-                }
-
-                MfgUnlocker.Inject(plan, mount, prefs.Get(UpscalePage.PrefEnvMfgUnlocker),
-                    MfgUnlocker.MenuKeyClashes, plan.Notes);
-            }
-            catch (Exception)
-            {
-                // 纯附加项，失败就不注入
-            }
         }
     }
 }

@@ -178,12 +178,6 @@ namespace DoujieHub
                 "开启后，启动器将 dxgi.dll 放入 runtime/bin 并设置 MENYOO_DX12 和 MENYOO_DX12_DIR。关闭后还原。", "启动游戏",
                 "启用内置的 Menyoo 3.4.1 简体中文版。进入故事模式后按 F5 打开修改器。", CoreOption.CatMenu),
             new NerrLaunchOption(
-                "mfg_unlocker", "多帧生成解锁工具", "System", "Launch options", "off",
-                new[] { "off", "on" },
-                new[] { "关", "开" },
-                "LARP_MFG_UNLOCKER_DLL=runtime/bin/mfg/mfgunlocker.dll", "启动游戏、预热启动",
-                "在图形设备启动前加载用户提供的 MFG Unlocker，供 RTX 30 系列尝试 DLSS 帧生成。需要 Streamline 和 runtime/bin/mfg/mfgunlocker.dll。最高画质模式下停用。", CoreOption.CatMenu),
-            new NerrLaunchOption(
                 "shader_wait", "启动时等待管线", "Pipelines", "Startup and pipelines", "full",
                 new[] { "full", "bounded", "skip" },
                 new[] { "完整", "限时等待", "跳过等待" },

@@ -36,7 +36,7 @@ namespace DoujieHub
         /// <summary>启动器自己的偏好键（launcher-prefs.ini）。</summary>
         internal static readonly string[] PrefKeys =
         {
-            UpscalePage.PrefEnvFrameRate, UpscalePage.PrefEnvAntiLag, UpscalePage.PrefEnvMfgUnlocker,
+            UpscalePage.PrefEnvFrameRate, UpscalePage.PrefEnvAntiLag,
             UpscalePage.PrefEnvFgBackend, UpscalePage.PrefEnvControls, UpscalePage.PrefEnvPrompts,
             UpscalePage.PrefPadChannel, UpscalePage.PrefEnvMapMouse,
             UpscalePage.PrefOptXessFg, UpscalePage.PrefOptFgProxy, UpscalePage.PrefOptGameTaa,
@@ -354,12 +354,6 @@ namespace DoujieHub
             return def != null && string.Equals(def.EnvPrefix, "LARP_", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>这个内核是不是自己处理多帧生成解锁（启动器那套 XeSS 外挂注入对它要让位）。</summary>
-        private static bool MfgHandledByCore(InstalledCore core)
-        {
-            if (core == null || string.IsNullOrEmpty(core.Root)) return false;
-            return NerrV5.IsV5(core.Root) || LarpMousse130.Is130(core.Root);
-        }
 
         /// <summary>一档预设里有多少项因为「这个内核不认」而被整段跳过（给预览开头那句话用）。</summary>
         public static int LarpOnlyCount(TunePreset preset)
@@ -426,22 +420,6 @@ namespace DoujieHub
                     string key = "p:" + pref;
                     string target = preset.Items.TryGetValue(key, out string v) ? v : string.Empty;
 
-                    // 这个内核自带多帧生成解锁：预设里要开 XeSS 外挂也不能开，如实标成跳过。
-                    if (!string.IsNullOrEmpty(target) &&
-                        string.Equals(pref, UpscalePage.PrefEnvMfgUnlocker, StringComparison.Ordinal) &&
-                        MfgHandledByCore(core))
-                    {
-                        result.Add(new Resolved
-                        {
-                            Key = key,
-                            Label = PrefLabel(pref),
-                            Current = prefs.Get(pref) ?? string.Empty,
-                            Target = prefs.Get(pref) ?? string.Empty,
-                            Skipped = true,
-                            SkipReason = "这个内核自带多帧生成解锁，启动器不注入 XeSS 外挂"
-                        });
-                        continue;
-                    }
 
                     result.Add(new Resolved
                     {
@@ -702,7 +680,6 @@ namespace DoujieHub
             {
                 case UpscalePage.PrefEnvFrameRate: return "帧率上限（启动器）";
                 case UpscalePage.PrefEnvAntiLag: return "AMD Anti-Lag 2";
-                case UpscalePage.PrefEnvMfgUnlocker: return "XeSS 补帧外挂";
                 case UpscalePage.PrefEnvFgBackend: return "补帧后端";
                 case UpscalePage.PrefEnvControls: return "兼容层输入设备";
                 case UpscalePage.PrefEnvPrompts: return "游戏内按钮图标";

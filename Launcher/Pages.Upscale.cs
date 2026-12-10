@@ -25,9 +25,6 @@ namespace DoujieHub
         // ---- 启动器自己的偏好键（launcher-prefs.ini）
         internal const string PrefEnvFrameRate = "env_frame_rate";
         internal const string PrefEnvAntiLag = "env_antilag2";
-        internal const string PrefEnvMfgUnlocker = "env_mfg_unlocker";
-        /// <summary>启动器记住的 XeSS 外挂菜单键（十进制虚拟键码）。解锁器退出时会把自己面板里的键写回 ini，所以要在启动前再写一遍。</summary>
-        internal const string PrefMfgToggleKey = "mfg_toggle_key";
         internal const string PrefEnvFgBackend = "env_fg_backend";
         internal const string PrefEnvControls = "env_controls";
         internal const string PrefEnvPrompts = "env_prompts";
@@ -87,8 +84,7 @@ namespace DoujieHub
 
         private static bool? _hasXessFg;
         private static bool? _hasFgProxy;
-        private static bool? _hasMfgUnlocker;
-        private static bool? _hasGameTaa;
+       private static bool? _hasGameTaa;
         private static bool? _hasCompileThreads;
         private static bool? _hasFgHudless;
         private static bool? _hasWaveLanes;
@@ -124,7 +120,7 @@ namespace DoujieHub
             if (string.Equals(_probedExe, exePath, StringComparison.OrdinalIgnoreCase)) return;
             _probedExe = exePath;
 
-            _hasXessFg = _hasFgProxy = _hasMfgUnlocker = _hasGameTaa = null;
+            _hasXessFg = _hasFgProxy = _hasGameTaa = null;
             _hasCompileThreads = _hasFgHudless = _hasWaveLanes = null;
             _hasAudioReverb = _hasTilesAfterCopies = _hasCompilerGuard = null;
 
@@ -134,8 +130,7 @@ namespace DoujieHub
                 byte[] bytes = File.ReadAllBytes(exePath);
                 _hasXessFg = ContainsAscii(bytes, "xess_fg");
                 _hasFgProxy = ContainsAscii(bytes, "fg_proxy");
-                _hasMfgUnlocker = ContainsAscii(bytes, "LARP_MFG_UNLOCKER");
-                // 分支 4.6 把 keep_game_taa 改名成 game_taa；"keep_game_taa" 里也含 "game_taa"，
+               // 分支 4.6 把 keep_game_taa 改名成 game_taa；"keep_game_taa" 里也含 "game_taa"，
                 // 所以只有前面不是 "keep_" 的才算。
                 _hasGameTaa = ContainsAsciiStandalone(bytes, "game_taa", "keep_");
                 _hasCompileThreads = ContainsAscii(bytes, "compile_threads");
@@ -218,8 +213,7 @@ namespace DoujieHub
 
         private bool HasXessFg => _hasXessFg ?? false;
         private bool HasFgProxy => _hasFgProxy ?? false;
-        private bool HasMfgUnlocker => _hasMfgUnlocker ?? false;
-        private bool HasGameTaa => _hasGameTaa ?? false;
+       private bool HasGameTaa => _hasGameTaa ?? false;
         private bool HasCompileThreads => _hasCompileThreads ?? false;
         private bool HasFgHudless => _hasFgHudless ?? false;
         private bool HasWaveLanes => _hasWaveLanes ?? false;
@@ -235,8 +229,7 @@ namespace DoujieHub
             text.AppendLine("exe=" + (paths == null ? "(null)" : paths.LarpExe));
             text.AppendLine("key xess_fg=" + (_hasXessFg ?? false));
             text.AppendLine("key fg_proxy=" + (_hasFgProxy ?? false));
-            text.AppendLine("env LARP_MFG_UNLOCKER=" + (_hasMfgUnlocker ?? false));
-            text.AppendLine("key game_taa=" + (_hasGameTaa ?? false));
+           text.AppendLine("key game_taa=" + (_hasGameTaa ?? false));
             text.AppendLine("key compile_threads=" + (_hasCompileThreads ?? false));
             text.AppendLine("key/env fg_hudless=" + (_hasFgHudless ?? false));
             text.AppendLine("key wave_lanes=" + (_hasWaveLanes ?? false));
@@ -256,9 +249,6 @@ namespace DoujieHub
         {
             Probe(CoreExe);
             _ini = GameSettings.Load(Win.Paths.TitleSettingsIni);
-
-            // XeSS 外挂是第三方模块，不靠 LARP_* 变量，所以每个内核都有这一张卡。
-            BuildMfgMountCard();
 
             if (!UsesCatalog)
             {
@@ -283,230 +273,6 @@ namespace DoujieHub
             BuildCoreOptionsCard(CoreOption.CatGfx, "这个内核的画质与性能",
                 "这一页给内置的官方 A 卡分支准备的那套开关靠的是 LARP_* 环境变量和启动前写回 settings.ini，" +
                 "别的内核不读它们。下面列的是「" + (Def != null ? Def.Title : CoreId) + "」自己支持的那一份。");
-        }
-
-        /// <summary>
-        /// XeSS 补帧外挂（MFG Unlocker）：第三方模块，内嵌 Intel XeMFG 的计算着色器，所以 A 卡上也能用。
-        /// 它必须放在运行时主程序旁边才会被加载，菜单键写在主程序旁边的 RTX40MFG-UI.ini 里。
-        /// 这一页看的是**当前选中的内核**，不是写死的内置 larp。
-        /// </summary>
-        private void BuildMfgMountCard()
-        {
-            var card = new SlateCard("XeSS 补帧外挂（MFG Unlocker）", "layers");
-            var layout = new CardLayout(card);
-
-            // 这两个内核的多帧生成解锁不归启动器管（它们不读 LARP_MFG_UNLOCKER），
-            // 所以还是这张卡，但只说明情况、不给注入开关。
-            InstalledCore special = Core;
-            if (special != null && NerrV5.IsV5(special.Root))
-            {
-                string dll = NerrV5.MfgUnlockerDll(special.Root);
-                bool hasDll = File.Exists(dll);
-                layout.Value(hasDll ? "这个内核自己管解锁器 · 文件已放好" : "这个内核自己管解锁器 · 文件还缺",
-                    hasDll ? Theme.Good : Theme.Amber, Theme.Ui, 24);
-                layout.Note("Nerr v5 不读启动器注入的 LARP_MFG_UNLOCKER：它在「内核选项」里有自己的「多帧生成解锁」开关，" +
-                            "开了之后要 runtime\\bin\\mfg\\mfgunlocker.dll 加一整套 Streamline 才会生效。", Theme.Subtext);
-                layout.Block("解锁器：" + dll + (hasDll ? "（已放好）" : "（缺少，包里没有这个文件）"),
-                    hasDll ? Theme.Ink : Theme.Amber);
-                Stack.AddCard(card, layout.Y);
-                return;
-            }
-            if (special != null && LarpMousse130.Is130(special.Root))
-            {
-                string xemfg = Path.Combine(LarpMousse130.Bin(special.Root), "xemfg");
-                bool has = File.Exists(Path.Combine(xemfg, "MFGUnlocker.dll"));
-                layout.Value(has ? "这个内核自带解锁器" : "包里没有 bin\\xemfg\\MFGUnlocker.dll",
-                    has ? Theme.Good : Theme.Amber, Theme.Ui, 24);
-                layout.Note("LARP 1.3.0 Mousse 的包里自带 bin\\xemfg\\MFGUnlocker.dll 和 RTXMFG-XeSS 组件，引擎自己会加载，" +
-                            "Mousse 自己的界面也不写任何 MFG 变量，所以启动器不注入。菜单键在 bin\\RTX40MFG-UI.ini 的 ToggleKey 里。",
-                            Theme.Subtext);
-                Stack.AddCard(card, layout.Y);
-                return;
-            }
-
-            MfgUnlocker.Mount mount = MfgUnlocker.Probe(Win.Paths, CoreId);
-            if (mount == null)
-            {
-                layout.Value("这个内核没有可挂的主程序", Theme.Danger, Theme.Small, 22);
-                layout.Note("到「内核管理」里选一个装好的内核再回来。", Theme.Faint);
-                Stack.AddCard(card, layout.Y);
-                return;
-            }
-
-            layout.Value((mount.Ready ? "外挂已就位 · " : "外挂不完整 · ") + mount.CoreTitle,
-                mount.Ready ? Theme.Good : Theme.Danger, Theme.Small, 22);
-            layout.Note("解锁器：" + (mount.HasUnlocker ? "✓ " + mount.UnlockerPath : "✗ 缺失") +
-                        "　·　XeMFG 运行库：" + (mount.HasXess ? "✓" : "✗ 缺失") +
-                        "　·　Streamline：" + (mount.HasStreamline ? "✓" : "✗ 缺失"), Theme.Subtext);
-            layout.Note("菜单键配置文件：" + mount.IniPath, Theme.Faint);
-
-            // 显卡只做展示：N 卡自带 DLSS 帧生成（Streamline），A / I 卡游戏里只有 FSR。
-            GpuVendor gpuVendor = Win.PrimaryGpu != null ? Win.PrimaryGpu.Vendor : GpuVendor.Unknown;
-            layout.Note("显卡：" + Gpu.VendorName(gpuVendor) +
-                        (gpuVendor == GpuVendor.Nvidia
-                            ? "　·　N 卡自带 DLSS 帧生成（Streamline）"
-                            : "　·　游戏里只有 FSR 帧生成"),
-                        Theme.Subtext);
-
-            if (!mount.Ready)
-            {
-                layout.Note("点下面的「挂到这个内核」，启动器会把解锁器、XeMFG 运行库和 Streamline " +
-                            "从已经装齐的内核复制到「" + mount.CoreTitle + "」的主程序旁边。", Theme.Accent);
-            }
-
-            int controlWidth = Theme.Px(300);
-            int captionWidth = layout.W - controlWidth - Theme.Px(18);
-
-            // ---------------- 四档开关
-            string modeAbout = "自动：菜单键和游戏按键撞了、或者文件没齐，就自动关掉；都不撞就自动开。" +
-                               "强制开启：缺文件也照挂。开启：文件齐了才挂。关闭：不加载解锁器。";
-            layout.Text("XeSS 外挂解锁器", layout.X, layout.Y, captionWidth - Theme.Px(86), Theme.Px(20), Theme.Ink, Theme.Ui);
-            var badge = Widgets.Badge("重开游戏生效", Theme.Accent);
-            layout.Put(badge, layout.X + captionWidth - Theme.Px(82), layout.Y - Theme.Px(1), badge.Width, badge.Height);
-            int modeAboutH = Theme.MeasureHeight(modeAbout, Theme.Small, captionWidth);
-            layout.Text(modeAbout, layout.X, layout.Y + Theme.Px(21), captionWidth, modeAboutH, Theme.Dim, Theme.Small);
-            int modeRowH = Math.Max(Theme.Px(30), Theme.Px(21) + modeAboutH + Theme.Px(4));
-
-            string modeNow = MfgUnlocker.NormalizeMode(Win.Prefs.Get(PrefEnvMfgUnlocker));
-            SlateCombo modeCombo = StagedCombo(PrefEnvMfgUnlocker, "XeSS 外挂解锁器",
-                MfgUnlocker.ModeValues, MfgUnlocker.ModeLabels, modeNow,
-                value => Win.Prefs.Set(PrefEnvMfgUnlocker, value ?? MfgUnlocker.ModeOn), true, 300);
-            layout.Put(modeCombo, layout.X + captionWidth + Theme.Px(18),
-                layout.Y + Math.Max(0, (modeRowH - modeCombo.Height) / 2), controlWidth, modeCombo.Height);
-            layout.Y += modeRowH + Theme.Px(12);
-            layout.Note("LARP 系内核读 LARP_MFG_UNLOCKER，解锁器放它自己认的 mfg\\ 目录；" +
-                        "其它内核不认这个变量，挂着时解锁器会以代理名放在主程序旁边，由系统加载。", Theme.Faint);
-
-            // ---------------- 菜单键
-            string keyAbout = "解锁器自己的菜单用哪个键呼出。写进每个内核主程序旁边的 RTX40MFG-UI.ini，" +
-                              "改了立刻生效，不用重开游戏。撞了游戏按键的话「按键设置」页会报出来。";
-            layout.Text("解锁器菜单键", layout.X, layout.Y, captionWidth - Theme.Px(86), Theme.Px(20), Theme.Ink, Theme.Ui);
-            var keyBadge = Widgets.Badge("立刻生效", Theme.Good);
-            layout.Put(keyBadge, layout.X + captionWidth - Theme.Px(82), layout.Y - Theme.Px(1), keyBadge.Width, keyBadge.Height);
-            int keyAboutH = Theme.MeasureHeight(keyAbout, Theme.Small, captionWidth);
-            layout.Text(keyAbout, layout.X, layout.Y + Theme.Px(21), captionWidth, keyAboutH, Theme.Dim, Theme.Small);
-            int keyRowH = Math.Max(Theme.Px(30), Theme.Px(21) + keyAboutH + Theme.Px(4));
-
-            int[] keyValues = MfgUnlocker.KeyValues;
-            string[] keyLabels = MfgUnlocker.KeyLabels();
-            int keyIndex = Array.IndexOf(keyValues, mount.ToggleKey);
-            var keyCombo = new SlateCombo();
-            keyCombo.SetItems(keyLabels, keyIndex < 0 ? 0 : keyIndex);
-            keyCombo.Width = controlWidth;
-            // 高度必须显式给：SlateCombo 默认高 0，之前这里只设了宽，下拉被摆成 0 高，整行看不见。
-            keyCombo.Height = Theme.Px(30);
-            layout.Put(keyCombo, layout.X + captionWidth + Theme.Px(18),
-                layout.Y + Math.Max(0, (keyRowH - keyCombo.Height) / 2), controlWidth, keyCombo.Height);
-            layout.Y += keyRowH + Theme.Px(12);
-            if (keyIndex < 0)
-                layout.Note("当前配置文件里的菜单键是 " + MfgUnlocker.KeyName(mount.ToggleKey) +
-                            "（" + mount.ToggleKey + "），不在上面的候选里；选一个就会覆盖它。", Theme.Amber);
-            keyCombo.SelectedIndexChanged += (s, e) =>
-            {
-                int i = keyCombo.SelectedIndex;
-                if (i < 0 || i >= keyValues.Length) return;
-                ApplyMfgToggleKey(keyValues[i]);
-            };
-
-            AddPrefEnvRow(layout, PrefEnvFgBackend, "LARP_FG_BACKEND", "补帧节拍由谁负责",
-                "larp 是它自带的节拍器；streamline 是 NVIDIA Streamline，帧时间更均匀。" +
-                "MFG Unlocker 走的是 Streamline，所以要开 3x–6x 就选 streamline。",
-                new[] { "", "larp", "streamline" },
-                new[] { "不设置（由游戏内 F10 决定）", "larp（自带节拍）", "streamline（帧时间更稳，MFG 需要）" });
-
-            layout.Note("帧率预期：官方日志实测世界里约 29 帧原生。原生帧率上限是游戏自己定的，谁都改不了；" +
-                        "能改的是显示帧数 —— 补帧把 29 帧原生翻成 58 帧显示。", Theme.Faint);
-
-            layout.StartButtons(3);
-            if (!mount.Ready)
-            {
-                var mountBtn = layout.Button("挂到这个内核", ButtonKind.Primary, "download", 150, 32);
-                mountBtn.Click += (s, e) => MountMfg();
-            }
-            var open = layout.Button("打开外挂目录", ButtonKind.Ghost, "folder", 150, 32);
-            var remove = layout.Button("卸载外挂", ButtonKind.Ghost, "trash", 120, 32);
-            layout.EndButtons();
-
-            open.Click += (s, e) => Win.OpenFolder(mount.ProgramDir);
-            remove.Click += (s, e) => RemoveMfgMount(mount);
-
-            Stack.AddCard(card, layout.Y);
-        }
-
-        private void MountMfg()
-        {
-            bool ok;
-            string msg = MfgUnlocker.Install(Win.Paths, CoreId, out ok);
-            Win.SetStatus(msg);
-            Win.AppendLog("XeSS 外挂：" + msg);
-            if (ok) AfterChange();
-        }
-
-        /// <summary>把菜单键写进每个装了解锁器的内核的 RTX40MFG-UI.ini。</summary>
-        private void ApplyMfgToggleKey(int vk)
-        {
-            // 只写真正装了外挂的内核：Probe 对没装外挂的内核也会返回一个 Mount，
-            // 照写会凭空造出一个 RTX40MFG-UI.ini，让那个内核看起来像挂了一半。
-            int written = 0;
-            foreach (string id in AllCoreIds())
-            {
-                MfgUnlocker.Mount m = MfgUnlocker.Probe(Win.Paths, id);
-                if (m == null || !m.HasUnlocker || string.IsNullOrEmpty(m.IniPath)) continue;
-                MfgUnlocker.WriteToggleKey(m.IniPath, vk);
-                written++;
-            }
-            // 解锁器退出时会把它自己面板里的键写回 ini，所以把选择记下来，启动前再写一遍。
-            Win.Prefs.Set(PrefMfgToggleKey, vk.ToString(CultureInfo.InvariantCulture));
-            Win.Prefs.Save();
-            Win.SetStatus("XeSS 外挂菜单键已改成 " + MfgUnlocker.KeyName(vk) + "（写了 " + written + " 个装了外挂的内核）。");
-            Win.AppendLog("XeSS 外挂菜单键 → " + MfgUnlocker.KeyName(vk) + "（" + vk + "），写了 " + written + " 个内核的 RTX40MFG-UI.ini");
-            AfterChange();
-        }
-
-        private List<string> AllCoreIds()
-        {
-            var ids = new List<string> { "larp" };
-            try
-            {
-                foreach (string dir in Directory.GetDirectories(Win.Paths.CoresRoot))
-                    ids.Add(Path.GetFileName(dir));
-            }
-            catch (Exception) { }
-            return ids;
-        }
-
-        /// <summary>Deletes the mounted directories of the selected core. Official files are never touched.</summary>
-        private void RemoveMfgMount(MfgUnlocker.Mount mount)
-        {
-            if (mount == null) return;
-            var dirs = new List<string>();
-            if (mount.NativeMount) dirs.Add(Path.GetDirectoryName(mount.UnlockerPath));
-            dirs.Add(mount.StreamlineDir);
-
-            if (SlateDialog.Confirm(this.Root, "卸载 XeSS 补帧外挂",
-                "将删除这个内核主程序旁边的这些目录：\n\n" + string.Join("\n", dirs.ToArray()) +
-                "\n\n官方运行时的文件一个都不会动，删掉后随时可以重新挂载。\n确定删除吗？",
-                "删除", "取消", true) != DialogResult.Yes)
-            {
-                return;
-            }
-
-            int removed = 0;
-            foreach (string dir in dirs)
-            {
-                try
-                {
-                    if (Directory.Exists(dir)) { Directory.Delete(dir, true); removed++; }
-                }
-                catch (Exception ex)
-                {
-                    SlateDialog.Info(this.Root, "卸载未完成", "删不掉 " + dir + "：\n" + ex.Message +
-                        "\n\n游戏正在运行时这些 DLL 被占用，请先退出游戏。");
-                }
-            }
-
-            Win.SetStatus(removed > 0 ? "外挂已卸载，官方运行时恢复原样。" : "没有可删的外挂目录。");
-            AfterChange();
         }
 
         /// <summary>
@@ -558,9 +324,8 @@ namespace DoujieHub
                         "这一段不受任何 LARP 选项控制，所以「进世界锁 30」是游戏的设计，不是启动器没生效。", Theme.Subtext);
             layout.Note("AMD 分支作者在 4.5.1 的发布说明里写的实测原话是：世界里约 29 帧原生，" +
                         "开 XeSS 2x 补帧后显示约 58 帧 —— 也就是说「60 帧」= 30 原生 + 补帧翻倍，从来不是原生 60。", Theme.Subtext);
-            layout.Note("想要世界里显示 60 帧以上，两条路都能走，都不需要换分支：", Theme.Accent);
+            layout.Note("想要世界里显示 60 帧以上，官方自带的那一层就够了，不需要换分支：", Theme.Accent);
             layout.Note("　· 补帧器选 MVFG —— 官方自带的一层，任何显卡都能用，最高 6x（下面「补帧」那张卡里选）。", Theme.Subtext);
-            layout.Note("　· 或者用「XeSS 补帧外挂」那张卡挂 MFG Unlocker，游戏里按 Backspace 选倍率。", Theme.Subtext);
 
             Stack.AddCard(card, layout.Y);
         }
@@ -662,20 +427,13 @@ namespace DoujieHub
                 "• 外接补帧：DLSS、FSR、DittoSR，以及 MVFG（LARP 自带的一层，任何显卡都能用，最高 6x）\r\n" +
                 "• 游戏原生超分：把「超分器」选「关闭（用游戏自带超分）」，游戏会按输出分辨率的 2/3 渲染后自己放大\r\n" +
                 "• 锐化：FSR 用自己的、NVIDIA 用 NIS，游戏自带锐化在外接超分时不会运行\r\n" +
-                "• XeSS 补帧：官方版没有编进 xess_fg 这条代码路径，但可以用外部挂载补上 —— 见下面那张卡",
+                "• XeSS 补帧：官方版没有编进 xess_fg 这条代码路径",
                 Theme.Subtext);
 
-            string bin = Win.Paths.BinDir ?? string.Empty;
-            bool mounted = File.Exists(Path.Combine(bin, "mfg", "MFGUnlocker.dll")) &&
-                           File.Exists(Path.Combine(bin, "streamline", "sl.interposer.dll"));
-
             layout.Note(
-                "本机探测：官方运行时带外部挂载入口 LARP_MFG_UNLOCKER " +
-                (HasMfgUnlocker ? "✓ 有" : "✗ 没有") +
-                "；XeSS 外挂 " + (mounted ? "已挂载，可以直接用" : "未挂载") +
-                "。fg_proxy " + (HasFgProxy ? "可用" : "不可用（官方版没有）") +
+                "本机探测：fg_proxy " + (HasFgProxy ? "可用" : "不可用（官方版没有）") +
                 "。不需要换分支。",
-                mounted ? Theme.Subtext : Theme.Accent);
+                HasFgProxy ? Theme.Subtext : Theme.Accent);
 
             Stack.AddCard(card, layout.Y);
         }
@@ -707,8 +465,7 @@ namespace DoujieHub
 
             AddCatalogRow(layout, "frame_generator");
             AddCatalogRow(layout, "frame_generation");
-            AddCatalogRow(layout, "mfg_unlocker");
-            AddCatalogRow(layout, "fg_backend");
+           AddCatalogRow(layout, "fg_backend");
 
             string generator = Win.Settings.Get("frame_generator") ?? string.Empty;
             string scale = Win.Settings.Get("frame_generation") ?? string.Empty;
@@ -722,7 +479,7 @@ namespace DoujieHub
                 "补帧需要先开外接超分（DLSS / FSR / DittoSR 之一）。MVFG 是 LARP 自带的一层，任何显卡都能用，最高 6x。",
                 Theme.Faint);
             layout.Note(
-                "要 3x–6x：补帧器选 MVFG（任何显卡），或者用上面那张「XeSS 补帧外挂」挂 MFG Unlocker。" +
+                "要 3x–6x：补帧器选 MVFG（任何显卡）。" +
                 "FSR 与 DittoSR 每帧只能生成 1 张，锁死 2x。", Theme.Faint);
 
             Stack.AddCard(card, layout.Y);
@@ -1422,8 +1179,6 @@ namespace DoujieHub
                     plan.Env[knob[1]] = chosen;
                 }
 
-                // ---- XeSS 外挂解锁器：放在 CoreTweaks.Apply 末尾注入，
-                // 因为 CoreManager.ApplyToPlan 会把非内置 larp 内核的 LARP_* 变量整段清掉。
                 string backend = prefs.Get(UpscalePage.PrefEnvFgBackend);
                 if (!string.IsNullOrEmpty(backend)) plan.Env["LARP_FG_BACKEND"] = backend;
             }

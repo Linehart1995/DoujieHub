@@ -231,19 +231,6 @@ namespace DoujieHub
             try { MenyooUpdate.SyncToCore(Win.Paths, coreId, Win.AppendLog); }
             catch (Exception ex) { Win.AppendLog("给新内核补 Menyoo 文件失败：" + ex.Message); }
 
-            // XeSS 外挂同理：外挂开关没关的话，新内核一并挂好，省得换过去还得手动挂一次。
-            try
-            {
-                string mode = MfgUnlocker.NormalizeMode(Win.Prefs.Get(UpscalePage.PrefEnvMfgUnlocker));
-                if (mode != MfgUnlocker.ModeOff)
-                {
-                    bool ok;
-                    string msg = MfgUnlocker.Install(Win.Paths, coreId, out ok);
-                    Win.AppendLog("XeSS 外挂 → 新内核「" + coreId + "」：" + msg);
-                }
-            }
-            catch (Exception ex) { Win.AppendLog("给新内核挂 XeSS 外挂失败：" + ex.Message); }
-
             try
             {
                 InstalledCore found = _cores.Find(coreId);

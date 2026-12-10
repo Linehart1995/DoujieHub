@@ -388,8 +388,6 @@ namespace DoujieHub
                 plan = Planner.BuildPlay(Win.Paths, Win.Settings, Win.EffectiveChannel, Win.Settings.GameDir, warm);
                 PlanTweaks.Apply(plan, Win.Paths, Win.Settings, Win.Prefs);
                 PlanTweaks.ApplyArgs(plan, Win.Paths, Win.Prefs);
-                try { MfgUnlocker.MenuKeyClashes = ControlsPage.MfgKeyClashes(Win, new CoreManager(Win.Paths).ActiveId); }
-                catch (Exception) { MfgUnlocker.MenuKeyClashes = false; }
                 CoreTweaks.Apply(plan, Win.Paths, Win.Settings, Win.Prefs, warm);
             }
             catch (Exception ex)

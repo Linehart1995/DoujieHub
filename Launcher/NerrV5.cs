@@ -72,7 +72,6 @@ namespace DoujieHub
         public static string MenyooStuff(string root) { return Path.Combine(Bin(root), "menyooStuff"); }
         public static string MenyooConfig(string root) { return Path.Combine(MenyooStuff(root), "menyooConfig.ini"); }
         public static string NativeBindings(string root) { return Path.Combine(Bin(root), "native-truekeys", "truekeys.ini"); }
-        public static string MfgUnlockerDll(string root) { return Path.Combine(Bin(root), "mfg", "mfgunlocker.dll"); }
         public static string HdrDir(string root) { return Path.Combine(Bin(root), "hdr-larp"); }
 
         /// <summary>默认数据目录（runtime\data）；启动器会把它换成指向共用 gamedata 的联接。</summary>
@@ -173,8 +172,7 @@ namespace DoujieHub
                 { "send_as_prepared", "^(off|report|on)$" },
                 { "bind_fast", "^(on|off)$" },
                 { "framegen_backend", "^(skodar|streamline|legacy)$" },
-                { "mfg_unlocker", "^(on|off)$" },
-                { "retain_drawn_pipelines", "^(on|off)$" },
+                        { "retain_drawn_pipelines", "^(on|off)$" },
                 { "driver_cache_trim", "^(on|off)$" },
                 { "keep_graphics", "^(on|off)$" },
                 { "auto_pipeline_priority", "^(on|off)$" },
@@ -841,20 +839,6 @@ namespace DoujieHub
             if (File.Exists(Path.Combine(streamline, "sl.interposer.dll")))
                 env["LARP_STREAMLINE_DIR"] = streamline;
 
-            // ---- 多帧生成解锁工具（要自己放 runtime\bin\mfg\mfgunlocker.dll）
-            if (IsOn(options, "mfg_unlocker"))
-            {
-                string dll = MfgUnlockerDll(root);
-                if (!env.ContainsKey("LARP_STREAMLINE_DIR") || !File.Exists(dll))
-                {
-                    if (notes != null)
-                        notes.Add("Nerr：多帧生成解锁工具需要完整的 Streamline 和 runtime\\bin\\mfg\\mfgunlocker.dll，本次不启用。");
-                }
-                else
-                {
-                    env["LARP_MFG_UNLOCKER_DLL"] = dll;
-                }
-            }
 
             env["LARP_LOG"] = log;
 
