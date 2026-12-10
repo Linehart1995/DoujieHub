@@ -681,7 +681,7 @@ namespace DoujieHub
 
                     if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                     {
-                        Match m = Regex.Match(text, "\"(?:version|Version|tag)\"\\s*:\\s*\"([^\"]+)\"");
+                        Match m = Regex.Match(text, "\"(?:version|Version|tag|release)\"\\s*:\\s*\"([^\"]+)\"");
                         if (m.Success) { id.Version = m.Groups[1].Value; id.Evidence.Add("从 " + name + " 读到版本"); return; }
                         // 没有版本号但有构建时间（bogdy 的 build-info.json）：用构建日期当版本，比「未知」有用
                         Match b = Regex.Match(text, "\"built\"\\s*:\\s*\"([^\"]+)\"");
@@ -691,11 +691,23 @@ namespace DoujieHub
                             int t = v.IndexOf('T');
                             id.Version = (t > 0 ? v.Substring(0, t) : v) + " 构建";
                             id.Evidence.Add("从 " + name + " 读到构建时间");
-                            return;
+                            // 不 return：后面可能还有真版本号，或者启动器安装时记下的版本号
+                            continue;
                         }
                         Match c = Regex.Match(text, "\"(?:build|commit)\"\\s*:\\s*\"([^\"]+)\"");
                         if (c.Success) { id.Version = c.Groups[1].Value; id.Evidence.Add("从 " + name + " 读到版本"); return; }
                         continue;
+                    }
+
+                    // BUILD.txt / RELEASE.txt 是说明文，第一行不是版本号：先在整份文本里找 tag / v1.2.3
+                    bool prose = name.IndexOf("BUILD", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 name.IndexOf("RELEASE", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (prose)
+                    {
+                        Match tg = Regex.Match(text, @"\btag\s+([A-Za-z0-9][\w\.\-]{1,30})");
+                        if (tg.Success) { id.Version = tg.Groups[1].Value; id.Evidence.Add("从 " + name + " 读到 tag"); return; }
+                        Match vv = Regex.Match(text, @"\bv(\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9\.\-]+)?)");
+                        if (vv.Success) { id.Version = "v" + vv.Groups[1].Value; id.Evidence.Add("从 " + name + " 读到版本"); return; }
                     }
 
                     foreach (string line in text.Split('\n'))
@@ -719,13 +731,86 @@ namespace DoujieHub
                     if (!string.IsNullOrEmpty(fv.FileVersion)) { id.Version = "v" + fv.FileVersion; return; }
                 }
                 catch (Exception) { }
+
+                // 版本资源也没有：直接在主程序里找「<内核名> v<版本号>」这种字符串
+                if (string.IsNullOrEmpty(id.Version)) ReadVersionFromBinary(id, program);
             }
 
             // 退回用目录名里的版本号
+            if (string.IsNullOrEmpty(id.Version))
+            {
+                try
+                {
+                    Match m = Regex.Match(Path.GetFileName(root), @"v?\d[\d\.\-]{2,}");
+                    if (m.Success) id.Version = m.Value;
+                }
+                catch (Exception) { }
+            }
+
+            // 最后退回到启动器安装时记下的版本（.core-id.txt 里的 version = ...）。
+            // 包里只有构建时间（bogdy 的 build-info.json）时，也优先用启动器记下的版本号。
+            if (string.IsNullOrEmpty(id.Version) || id.Version == "未知版本" ||
+                id.Version.EndsWith("构建", StringComparison.Ordinal))
+            {
+                try
+                {
+                    string marker = Path.Combine(root, CoreInstaller.MarkerName);
+                    if (File.Exists(marker))
+                    {
+                        foreach (string line in File.ReadAllLines(marker))
+                        {
+                            string t = line.Trim();
+                            if (!t.StartsWith("version", StringComparison.OrdinalIgnoreCase)) continue;
+                            int eq = t.IndexOf('=');
+                            if (eq <= 0) break;
+                            string v = t.Substring(eq + 1).Trim();
+                            if (v.Length > 0)
+                            {
+                                id.Version = v;
+                                id.Evidence.Add("用启动器安装时记下的版本");
+                            }
+                            break;
+                        }
+                    }
+                }
+                catch (Exception) { }
+            }
+        }
+
+        /// <summary>
+        /// 主程序里没有版本资源也没有版本文件时，直接在二进制里找「&lt;内核名&gt; v&lt;版本号&gt;」。
+        /// ReVIctory 这类单文件内核的版本号只存在于 exe 里，只能这么拿。
+        /// </summary>
+        private static void ReadVersionFromBinary(CoreIdentity id, string program)
+        {
             try
             {
-                Match m = Regex.Match(Path.GetFileName(root), @"v?\d[\d\.\-]{2,}");
-                if (m.Success) id.Version = m.Value;
+                var fi = new FileInfo(program);
+                if (!fi.Exists || fi.Length > 400L * 1024 * 1024) return;
+                string text = Encoding.ASCII.GetString(File.ReadAllBytes(program));
+
+                var names = new List<string>();
+                if (!string.IsNullOrEmpty(id.Title)) names.Add(id.Title);
+                if (!string.IsNullOrEmpty(id.ProgramRel)) names.Add(Path.GetFileNameWithoutExtension(id.ProgramRel));
+
+                foreach (string raw in names)
+                {
+                    string key = raw;
+                    int cut = key.IndexOf('（'); if (cut > 0) key = key.Substring(0, cut);
+                    cut = key.IndexOf('('); if (cut > 0) key = key.Substring(0, cut);
+                    key = key.Trim();
+                    if (key.Length < 3) continue;
+
+                    Match m = Regex.Match(text,
+                        Regex.Escape(key) + @"\s*v(\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9\.\-]+)?)",
+                        RegexOptions.IgnoreCase);
+                    if (m.Success)
+                    {
+                        id.Version = "v" + m.Groups[1].Value;
+                        id.Evidence.Add("从主程序里读到版本");
+                        return;
+                    }
+                }
             }
             catch (Exception) { }
         }

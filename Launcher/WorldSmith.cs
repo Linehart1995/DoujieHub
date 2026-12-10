@@ -192,27 +192,34 @@ namespace DoujieHub
             return string.Equals(key, "lang", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>"77" is F8: the file stores 69 + the F number.</summary>
+        /// <summary>"77" is F8: the file stores the virtual key code in hex (F1 = 70 … F12 = 7b).</summary>
         public static string KeyLabel(string raw)
         {
             int value;
-            if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)) return raw ?? "—";
-            int n = value - 69;
-            if (n >= 1 && n <= 12) return "F" + n;
-            return raw;
+            if (!TryKeyCode(raw, out value)) return raw ?? "—";
+            int n = value - 0x70 + 1;
+            return n >= 1 && n <= 12 ? "F" + n : raw;
         }
 
         public static string RawForFKey(int n)
         {
-            return (69 + n).ToString(CultureInfo.InvariantCulture);
+            return (0x6F + n).ToString("x", CultureInfo.InvariantCulture);
         }
 
         public static int FKeyIndex(string raw)
         {
             int value;
-            if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)) return -1;
-            int n = value - 69;
+            if (!TryKeyCode(raw, out value)) return -1;
+            int n = value - 0x70 + 1;
             return n >= 1 && n <= 12 ? n - 1 : -1;
+        }
+
+        /// <summary>settings.txt 里的键是十六进制的虚拟键码（WorldSmith 自己按 16 进制读）。</summary>
+        private static bool TryKeyCode(string raw, out int value)
+        {
+            value = 0;
+            if (string.IsNullOrEmpty(raw)) return false;
+            return int.TryParse(raw.Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value);
         }
 
         public static string LanguageLabel(string code)
@@ -268,10 +275,10 @@ namespace DoujieHub
         {
             switch (key.ToLowerInvariant())
             {
-                case "key_open": return "游戏里按这个键开菜单。文件里存的是 69 + F 键序号（F8 = 77）。";
+                case "key_open": return "游戏里按这个键开菜单。文件里存的是十六进制的虚拟键码（F1 = 70，F8 = 77，F12 = 7b）。";
                 case "key_act": return "菜单底部提示的动作，用这个键执行。";
                 case "key_fp": return "第一人称开关（键盘）。新版默认手柄是 RB + 十字键下。";
-                case "pad_first_person": return "手柄第一人称，新版是可读的名字（Off / LB / D-pad down / RB / L3 / R3），不再是按钮编号。";
+                case "pad_first_person": return "老版本留下的键名，新版已经不读了（新版用 pad_fp_combo，存十六进制的手柄按钮掩码）。这一行可以删掉。";
                 case "pad_fp": return "旧版的手柄第一人称按钮编号。新版已经改名叫 pad_first_person，这一行会被忽略并用新默认值。";
                 case "lang": return "菜单语言。翻译由玩家提供，发布包里自带全部语言。";
                 case "lang_chosen": return "1 = 已经选过一次语言，不再弹语言选择。";

@@ -225,6 +225,25 @@ namespace DoujieHub
         /// </summary>
         private void AfterInstall(string coreId, string targetDir)
         {
+            // 修改器是按 mods 文件夹模式装的：模组库那份各内核通过 mods 联接都读得到，
+            // 但 3.4.4 起的 Menyoo 还要主程序旁边有一份 menyooStuff，新装 / 更新完的内核得补上。
+            // 不支持 mod 的内核（自己带 Menyoo 的 Mousse / Nerr、没有 mods 目录的）不会被动。
+            try { MenyooUpdate.SyncToCore(Win.Paths, coreId, Win.AppendLog); }
+            catch (Exception ex) { Win.AppendLog("给新内核补 Menyoo 文件失败：" + ex.Message); }
+
+            // XeSS 外挂同理：外挂开关没关的话，新内核一并挂好，省得换过去还得手动挂一次。
+            try
+            {
+                string mode = MfgUnlocker.NormalizeMode(Win.Prefs.Get(UpscalePage.PrefEnvMfgUnlocker));
+                if (mode != MfgUnlocker.ModeOff)
+                {
+                    bool ok;
+                    string msg = MfgUnlocker.Install(Win.Paths, coreId, out ok);
+                    Win.AppendLog("XeSS 外挂 → 新内核「" + coreId + "」：" + msg);
+                }
+            }
+            catch (Exception ex) { Win.AppendLog("给新内核挂 XeSS 外挂失败：" + ex.Message); }
+
             try
             {
                 InstalledCore found = _cores.Find(coreId);

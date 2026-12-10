@@ -1530,13 +1530,6 @@ namespace DoujieHub
                 }
             }
             catch (Exception) { }
-            // jaxe / ReVIctory 都把 OptiScaler 放在 bin 的上级或同级
-            try
-            {
-                string opti = Path.Combine(core.Root, "optiscaler");
-                if (Directory.Exists(opti)) env[def.EnvPrefix + "OPTISCALER_DIR"] = opti;
-            }
-            catch (Exception) { }
             string bindings = Path.Combine(core.Root, "bindings.ini");
             if (File.Exists(bindings)) env[def.EnvPrefix + "MNK_BINDINGS"] = bindings;
             if (Directory.Exists(Path.Combine(bin, "streamline")))
@@ -1628,6 +1621,18 @@ namespace DoujieHub
                 if (active != null && (NerrV5.IsV5(active.Root) || LarpMousse130.Is130(active.Root))) return;
 
                 MfgUnlocker.Mount mount = MfgUnlocker.Probe(paths, activeId);
+
+                // 解锁器退出时会把它自己面板里的菜单键写回 RTX40MFG-UI.ini，
+                // 所以启动前按启动器记住的键再写一遍 —— 否则在游戏运行中改的键会被它覆盖掉。
+                string savedKey = prefs.Get(UpscalePage.PrefMfgToggleKey);
+                int savedVk;
+                if (mount != null && mount.HasUnlocker && !string.IsNullOrEmpty(mount.IniPath) &&
+                    int.TryParse(savedKey, NumberStyles.Integer, CultureInfo.InvariantCulture, out savedVk) &&
+                    savedVk > 0 && savedVk < 0xFF)
+                {
+                    MfgUnlocker.WriteToggleKey(mount.IniPath, savedVk);
+                }
+
                 MfgUnlocker.Inject(plan, mount, prefs.Get(UpscalePage.PrefEnvMfgUnlocker),
                     MfgUnlocker.MenuKeyClashes, plan.Notes);
             }

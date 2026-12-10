@@ -98,7 +98,7 @@ namespace DoujieHub
             "GAME_DIR", "CACHE_DIR", "DATA_DIR", "LOGS_DIR", "LOG_DIR", "FRAME_RATE",
             "PRELOAD_THREADS", "PIPELINE_PRELOAD", "UPSCALER", "FRAME_GENERATION",
             "FRAME_GENERATOR", "RESOLUTION", "DISPLAY_MODE", "PROMPTS", "HDR",
-            "FSR_PATH", "DLSS_PATH", "STREAMLINE_DIR", "OPTISCALER_DIR", "MNK_BINDINGS",
+            "FSR_PATH", "DLSS_PATH", "STREAMLINE_DIR", "MNK_BINDINGS",
             "TITLE_ID", "CONFIG", "OWNED", "FSR_VERSION", "FRAMEGEN_VERSION"
         };
 
@@ -118,7 +118,7 @@ namespace DoujieHub
         /// <summary>版本说明文件候选（相对内核根目录）。</summary>
         public static readonly string[] VersionFiles =
         {
-            "build-info.json", "BUILD.txt", "UPSTREAM-BUILD.txt", "VERSION", "version.txt",
+            "build-info.json", "BUILD.json", "BUILD.txt", "UPSTREAM-BUILD.txt", "VERSION", "version.txt",
             "RELEASE.txt", "CHANGELOG.md", "source/BUILD.txt", "source/RELEASE.txt",
             "bin/VERSION", "info.json", "manifest.json"
         };

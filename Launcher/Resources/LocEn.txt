@@ -4503,3 +4503,26 @@ ReVIctory / ReVIctory-ZH / Darner / VIctory Bogdy 都是从它分出去的。命
 我知道了 => Got it
 本软件完全免费，禁止任何形式的倒卖。\n如果你花钱买到了它，说明你上当受骗了。 => This software is completely free. Reselling it in any form is forbidden.\nIf you paid money for it, you have been scammed.
 本软件完全免费，禁止任何形式的倒卖。如果你花钱买到了它，说明你上当受骗了。 => This software is completely free. Reselling it in any form is forbidden. If you paid money for it, you have been scammed.
+
+// ---------------------------------------------------------------- 界面语言与汉化补全（内置修改器页）
+界面语言与汉化补全 => UI Language & Localization Supplement
+打开 languages => Open languages
+外挂汉化补全 => Apply Supplement
+还原官方包 => Restore Official Pack
+官方语言包只翻了菜单项；页脚提示词（Change / Search / Close …）和一大批开关、结果消息它没有，「外挂汉化补全」会把启动器自带的汉化表合并进去，只补官方缺的键，官方已有的翻译不动。 => The official language pack only translates menu entries; the footer hints (Change / Search / Close …) and a large number of toggles and result messages are missing. "Apply Supplement" merges the launcher's own translation table in, adding only the keys the official pack lacks and leaving the official translations untouched.
+游戏内 Settings → Menu Language 改的是同一个设置，Ctrl+F7 可以热重载语言包。 => The in-game Settings → Menu Language changes the same setting; Ctrl+F7 hot-reloads the language pack.
+
+// ---------------------------------------------------------------- 手柄呼出组合键（内置修改器页）
+手柄呼出组合键 => Controller Open Combo
+开关手柄呼出 => Toggle Controller Open
+当前：开启　·　* => Now: On · *
+当前：已关掉（只能用键盘 F7 呼出）　·　* => Now: Off (keyboard F7 only) · *
+和游戏里 Settings → Controller Open Combo / Controller Open Preset 改的是同一份配置（menyooConfig.ini 的 [controls] pad_open_combo_enabled / pad_open_combo_mask）。改完进游戏生效；上游默认是 RB + 十字键下。 => Same config the in-game Settings → Controller Open Combo / Controller Open Preset writes (pad_open_combo_enabled / pad_open_combo_mask under [controls] in menyooConfig.ini). Takes effect in game; the upstream default is RB + D-Pad Down.
+这 8 个预设就是游戏里 Settings → Controller Open Preset 的那 8 个（顺序和取值都取自 Menyoo 本体）。对称组合（LB + RB、L3 + R3）两个键先按哪个都行；非对称组合要先按住第一个键再按触发键。想要别的组合请在游戏里 Settings → Rebind Controller Open Combo 绑，启动器会照着读。 => These 8 presets are exactly the 8 in the in-game Settings → Controller Open Preset (order and values both taken from Menyoo itself). Symmetric combos (LB + RB, L3 + R3) work in either order; asymmetric ones need you to hold the first button, then press the trigger. For anything else, bind it in game under Settings → Rebind Controller Open Combo and the launcher will read it back.
+当前掩码不在上面的预设里（可能是你在游戏里自己绑的）；选一个就会覆盖它。 => The current mask is not one of the presets above (you probably bound it in game); picking one will overwrite it.
+手柄呼出组合已改成 *（进游戏后生效）。 => Controller open combo set to * (takes effect in game).
+手柄呼出已关掉，只能用键盘 F7 呼出。 => Controller open is off; only the keyboard F7 key opens the menu.
+改手柄呼出组合失败：* => Failed to change the controller open combo: *
+没找到 menyooConfig.ini（先装一次 Menyoo）。 => menyooConfig.ini not found (install Menyoo first).
+
+下载并更新 => Download and Update

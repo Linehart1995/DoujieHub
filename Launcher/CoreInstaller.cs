@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using DoujieHub.Core;
 
@@ -141,7 +142,7 @@ namespace DoujieHub
                 res.Steps.Add("文件已复制到 " + targetDir);
 
                 // ---- 目录结构规范化
-                NormalizeLayout(paths, targetDir, coreId, id, res.Steps);
+                NormalizeLayout(paths, targetDir, coreId, id, res.Steps, packagePath);
 
                 // ---- 装完复核一遍
                 CoreIdentity after = CoreIdentify.IdentifyDirectory(targetDir, null);
@@ -163,6 +164,23 @@ namespace DoujieHub
                     after.Version = id.Version;
                     res.Steps.Add("目录里没有版本文件，版本取自包名：" + id.Version);
                 }
+
+                // 包里只有构建时间没有版本号时（bogdy 的 build-info.json 就是这样），用包名里的版本号
+                if (string.IsNullOrEmpty(after.Version) || after.Version == "未知版本" ||
+                    after.Version.EndsWith("构建", StringComparison.Ordinal))
+                {
+                    Match pm = Regex.Match(Path.GetFileName(packagePath ?? string.Empty),
+                                           @"v?(\d+\.\d+(?:\.\d+)?)");
+                    if (pm.Success)
+                    {
+                        after.Version = "v" + pm.Groups[1].Value;
+                        res.Steps.Add("包里没有版本号，版本取自包名：" + after.Version);
+                    }
+                }
+
+                // 装完复核出来的版本更准，用它把 .core-id.txt 里的版本号补正
+                try { WriteMarker(targetDir, coreId, after.Version, packagePath); } catch (Exception) { }
+
                 res.Message = "已装好「" + coreId + "」" + (string.IsNullOrEmpty(after.Version) ? "" : "（" + after.Version + "）");
                 return res;
             }
@@ -181,7 +199,7 @@ namespace DoujieHub
         /// 把一个内核目录按启动器的规矩摆好。装新内核、更新内核、以及「移动安装目录」之后都会调它。
         /// </summary>
         public static void NormalizeLayout(AppPaths paths, string coreDir, string coreId,
-                                           CoreIdentity id, List<string> steps)
+                                           CoreIdentity id, List<string> steps, string source = null)
         {
             if (string.IsNullOrEmpty(coreDir) || !Directory.Exists(coreDir)) return;
 
@@ -287,12 +305,12 @@ namespace DoujieHub
             }
             catch (Exception) { }
 
-            // ---- 内核 ID 标记：以后「移动安装目录」和识别都靠它
+            // ---- 内核 ID 标记：以后「移动安装目录」和识别都靠它；
+            //      版本号也一并记下 —— 有些内核（民间汉化、单文件反编译包）目录里根本没有版本文件，
+            //      装完不记就再也查不出装的是哪一版。
             try
             {
-                Fs.WriteAllTextAtomic(Path.Combine(coreDir, MarkerName),
-                    "id = " + coreId + "\r\n" +
-                    "installed_at = " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "\r\n");
+                WriteMarker(coreDir, coreId, id != null ? id.Version : null, source);
             }
             catch (Exception) { }
 
@@ -302,6 +320,27 @@ namespace DoujieHub
                 Fs.EnsureDir(Path.Combine(paths.BackupsRoot, "cores"));
             }
             catch (Exception) { }
+        }
+
+        /// <summary>
+        /// 写内核目录里的 .core-id.txt：内核 ID、版本号、安装时间、来源。
+        /// 版本号是识别不到版本文件时的最后一道兜底 —— 民间汉化包和单文件反编译包全靠它。
+        /// </summary>
+        public static void WriteMarker(string coreDir, string coreId, string version, string source)
+        {
+            string v = version == null ? string.Empty : version.Trim();
+            if (v == "未知版本") v = string.Empty;
+            string s = source == null ? string.Empty : source.Trim();
+            if (s.Length > 0)
+            {
+                try { s = Path.GetFileName(s); } catch (Exception) { }
+            }
+            var sb = new StringBuilder();
+            sb.Append("id = ").Append(coreId).Append("\r\n");
+            sb.Append("version = ").Append(v).Append("\r\n");
+            if (s.Length > 0) sb.Append("source = ").Append(s).Append("\r\n");
+            sb.Append("installed_at = ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append("\r\n");
+            Fs.WriteAllTextAtomic(Path.Combine(coreDir, MarkerName), sb.ToString());
         }
 
         public static bool CreateJunction(string link, string target)

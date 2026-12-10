@@ -302,11 +302,11 @@ namespace DoujieHub
             var wsCfg = new SlateCard("WorldSmith 设置（写回 settings.txt）", "gear");
             layout = new CardLayout(wsCfg);
             layout.Note("菜单呼出键就在这张卡下面改：找到「打开菜单的键」，在下拉里选一个 F 键即可，" +
-                         "写回 %LOCALAPPDATA%\\worldsmith\\settings.txt 的 key_open（文件里存的是 69 + F 键序号，F8 = 77）。", Theme.Subtext);
+                         "写回 %LOCALAPPDATA%\\worldsmith\\settings.txt 的 key_open（文件里存的是十六进制的虚拟键码，F8 = 77，F12 = 7b）。", Theme.Subtext);
             layout.Note("为什么默认不用 F8：F8 已经被 LARP 自己的「镜头自动回中」占用（日志里是 " +
                          "camera auto-center cycled (F8)），WorldSmith 抢不到这个键，所以按 F8 永远呼不出菜单。" +
                          "现在默认是 F4（73）。F6 = 执行动作、F5 = 第一人称，都没被占用。", Theme.Accent);
-            layout.Note("手柄开菜单是写死的组合键：RB + 十字键左（新版 WorldSmith 改过，不再能改）。", Theme.Faint);
+            layout.Note("手柄开菜单默认是 RB + 十字键左；新版 WorldSmith 可以在游戏里 Menu > Keys 换组合键。", Theme.Faint);
             BuildWorldSmithSettings(layout);
             layout.StartButtons();
             var wsReload = layout.Button("重新读取", ButtonKind.Ghost, "refresh", 110, 32);
@@ -352,7 +352,7 @@ namespace DoujieHub
             }
 
             // ---------------- official language pack
-            var lang = new SlateCard("界面语言（官方语言包）", "book");
+            var lang = new SlateCard("界面语言与汉化补全", "book");
             layout = new CardLayout(lang);
             _langValue = layout.Block("", Theme.Ink, Theme.Small, 8);
             _langReport = layout.Block("", Theme.Subtext, Theme.Small, 10);
@@ -362,14 +362,84 @@ namespace DoujieHub
             var openLangDir = layout.Button("打开 languages", ButtonKind.Ghost, "folder", 148, 32);
             var openLangCfg = layout.Button("打开配置文件", ButtonKind.Ghost, "book", 138, 32);
             layout.EndButtons();
+            layout.StartButtons();
+            var langSup = layout.Button("外挂汉化补全", ButtonKind.Secondary, "layers", 142, 32);
+            var langRev = layout.Button("还原官方包", ButtonKind.Ghost, "refresh", 132, 32);
+            layout.EndButtons();
+            layout.Note("官方语言包只翻了菜单项；页脚提示词（Change / Search / Close …）和一大批开关、结果消息它没有，"
+                        + "「外挂汉化补全」会把启动器自带的汉化表合并进去，只补官方缺的键，官方已有的翻译不动。", Theme.Faint);
             layout.Note("游戏内 Settings → Menu Language 改的是同一个设置，Ctrl+F7 可以热重载语言包。", Theme.Faint);
             UiTiming.Mark("训练器页：第 12 段结束");
             Stack.AddCard(lang, layout.Y);
 
             langZh.Click += (s, e) => ApplyUiLanguage("zh-CN");
             langEn.Click += (s, e) => ApplyUiLanguage("en-US");
+            langSup.Click += (s, e) => ApplyLangSupplement();
+            langRev.Click += (s, e) => RevertLangSupplement();
             openLangDir.Click += (s, e) => Win.OpenFolder(MenyooUpdate.LanguageDir(Win.Paths));
             openLangCfg.Click += (s, e) => Win.OpenFile(MenyooUpdate.ConfigPath(Win.Paths));
+
+            // ---------------- 手柄呼出组合键
+            var pad = new SlateCard("手柄呼出组合键", "layers");
+            layout = new CardLayout(pad);
+            Label padValue = layout.Block("", Theme.Ink, Theme.Small, 8);
+            layout.Note("和游戏里 Settings → Controller Open Combo / Controller Open Preset 改的是同一份配置"
+                        + "（menyooConfig.ini 的 [controls] pad_open_combo_enabled / pad_open_combo_mask）。"
+                        + "改完进游戏生效；上游默认是 RB + 十字键下。", Theme.Faint);
+
+            void ShowPad()
+            {
+                bool on = MenyooUpdate.ReadPadComboEnabled(Win.Paths);
+                int m = MenyooUpdate.ReadPadComboMask(Win.Paths);
+                padValue.Text = "当前：" + (on ? "开启" : "已关掉（只能用键盘 F7 呼出）") +
+                                "　·　" + MenyooUpdate.DescribePadMask(m) + "（0x" + m.ToString("X4") + "）";
+                CardLayout.Measure(padValue);
+            }
+            ShowPad();
+
+            layout.StartButtons();
+            var padToggle = layout.Button("开关手柄呼出", ButtonKind.Secondary, null, 150, 32);
+            var padDefault = layout.Button("恢复默认", ButtonKind.Ghost, "refresh", 120, 32);
+            layout.EndButtons();
+
+            int[] padMasks = MenyooUpdate.PadPresetMasks;
+            string[] padLabels = MenyooUpdate.PadPresetLabels();
+            int padIndex = Array.IndexOf(padMasks, MenyooUpdate.ReadPadComboMask(Win.Paths));
+            var padCombo = new SlateCombo();
+            padCombo.SetItems(padLabels, padIndex < 0 ? 0 : padIndex);
+            padCombo.Width = Theme.Px(300);
+            padCombo.Height = Theme.Px(30);
+            layout.Put(padCombo, layout.X, layout.Y, padCombo.Width, padCombo.Height);
+            layout.Y += Theme.Px(40);
+            if (padIndex < 0)
+                layout.Note("当前掩码不在上面的预设里（可能是你在游戏里自己绑的）；选一个就会覆盖它。", Theme.Amber);
+            layout.Note("这 8 个预设就是游戏里 Settings → Controller Open Preset 的那 8 个（顺序和取值都取自 Menyoo 本体）。"
+                        + "对称组合（LB + RB、L3 + R3）两个键先按哪个都行；非对称组合要先按住第一个键再按触发键。"
+                        + "想要别的组合请在游戏里 Settings → Rebind Controller Open Combo 绑，启动器会照着读。", Theme.Faint);
+            Stack.AddCard(pad, layout.Y);
+
+            padToggle.Click += (s, e) =>
+            {
+                bool on = !MenyooUpdate.ReadPadComboEnabled(Win.Paths);
+                MenyooUpdate.Result r = MenyooUpdate.SetPadCombo(Win.Paths, on,
+                    MenyooUpdate.ReadPadComboMask(Win.Paths), Win.AppendLog);
+                Win.SetStatus(r.Message);
+                ShowPad();
+            };
+            padDefault.Click += (s, e) =>
+            {
+                MenyooUpdate.Result r = MenyooUpdate.SetPadCombo(Win.Paths, true, MenyooUpdate.PadPresetMasks[0], Win.AppendLog);
+                Win.SetStatus(r.Message);
+                ShowPad();
+            };
+            padCombo.SelectedIndexChanged += (s, e) =>
+            {
+                int i = padCombo.SelectedIndex;
+                if (i < 0 || i >= padMasks.Length) return;
+                MenyooUpdate.Result r = MenyooUpdate.SetPadCombo(Win.Paths, true, padMasks[i], Win.AppendLog);
+                Win.SetStatus(r.Message);
+                ShowPad();
+            };
         }
 
         /// <summary>
@@ -679,6 +749,75 @@ namespace DoujieHub
             {
                 Win.SetStatus("设置界面语言失败：" + ex.Message);
                 Win.AppendLog("设置界面语言失败：" + ex.Message);
+            }
+            finally
+            {
+                Win.EndRun();
+            }
+        }
+
+        /// <summary>
+        /// 外挂汉化补全：把启动器自带的汉化表合并进游戏实际读的那份 languages\zh-CN.json。
+        /// </summary>
+        private async void ApplyLangSupplement()
+        {
+            if (Win.Busy)
+            {
+                Win.SetStatus("有任务正在执行，请等它完成或点底部的「取消」后再试。");
+                return;
+            }
+
+            Win.BeginRun("正在合并外挂汉化…");
+            try
+            {
+                int added = await Task.Run(() => MenyooUpdate.ApplyLangExt(Win.Paths, Win.AppendLog));
+                int applied = MenyooUpdate.LangExtApplied(Win.Paths);
+                string msg = added > 0
+                    ? "已补 " + added + " 条汉化进语言包（当前共 " + applied + " 条来自外挂表）。进游戏按 Ctrl+F7 可热重载。"
+                    : "没有可补的词条（官方包已经都有，或外挂表已经合并过了）。当前共 " + applied + " 条来自外挂表。";
+                _langReport.Text = msg;
+                _langReport.ForeColor = Theme.Good;
+                CardLayout.Measure(_langReport);
+                Win.SetStatus(msg);
+                Win.AppendLog("Menyoo 外挂汉化：" + msg);
+                Refit();
+            }
+            catch (Exception ex)
+            {
+                Win.SetStatus("外挂汉化失败：" + ex.Message);
+                Win.AppendLog("外挂汉化失败：" + ex.Message);
+            }
+            finally
+            {
+                Win.EndRun();
+            }
+        }
+
+        /// <summary>还原官方语言包（去掉外挂汉化补进去的词条）。</summary>
+        private async void RevertLangSupplement()
+        {
+            if (Win.Busy)
+            {
+                Win.SetStatus("有任务正在执行，请等它完成或点底部的「取消」后再试。");
+                return;
+            }
+
+            Win.BeginRun("正在还原官方语言包…");
+            try
+            {
+                bool ok = await Task.Run(() => MenyooUpdate.RevertLangExt(Win.Paths, Win.AppendLog));
+                string msg = ok ? "已还原官方语言包（外挂汉化的词条都去掉了）。" : "没有找到官方包备份，没法还原。";
+                _langReport.Text = msg;
+                _langReport.ForeColor = ok ? Theme.Good : Theme.Danger;
+                CardLayout.Measure(_langReport);
+                Win.SetStatus(msg);
+                Win.AppendLog("Menyoo 外挂汉化：" + msg);
+                Refit();
+            }
+            catch (Exception ex)
+            {
+                Win.SetStatus("还原失败：" + ex.Message);
+                Win.AppendLog("还原官方语言包失败：" + ex.Message);
             }
             finally
             {

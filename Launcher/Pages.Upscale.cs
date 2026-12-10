@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -25,6 +26,8 @@ namespace DoujieHub
         internal const string PrefEnvFrameRate = "env_frame_rate";
         internal const string PrefEnvAntiLag = "env_antilag2";
         internal const string PrefEnvMfgUnlocker = "env_mfg_unlocker";
+        /// <summary>启动器记住的 XeSS 外挂菜单键（十进制虚拟键码）。解锁器退出时会把自己面板里的键写回 ini，所以要在启动前再写一遍。</summary>
+        internal const string PrefMfgToggleKey = "mfg_toggle_key";
         internal const string PrefEnvFgBackend = "env_fg_backend";
         internal const string PrefEnvControls = "env_controls";
         internal const string PrefEnvPrompts = "env_prompts";
@@ -337,6 +340,14 @@ namespace DoujieHub
                         "　·　Streamline：" + (mount.HasStreamline ? "✓" : "✗ 缺失"), Theme.Subtext);
             layout.Note("菜单键配置文件：" + mount.IniPath, Theme.Faint);
 
+            // 显卡只做展示：N 卡自带 DLSS 帧生成（Streamline），A / I 卡游戏里只有 FSR。
+            GpuVendor gpuVendor = Win.PrimaryGpu != null ? Win.PrimaryGpu.Vendor : GpuVendor.Unknown;
+            layout.Note("显卡：" + Gpu.VendorName(gpuVendor) +
+                        (gpuVendor == GpuVendor.Nvidia
+                            ? "　·　N 卡自带 DLSS 帧生成（Streamline）"
+                            : "　·　游戏里只有 FSR 帧生成"),
+                        Theme.Subtext);
+
             if (!mount.Ready)
             {
                 layout.Note("点下面的「挂到这个内核」，启动器会把解锁器、XeMFG 运行库和 Streamline " +
@@ -406,7 +417,7 @@ namespace DoujieHub
             layout.Note("帧率预期：官方日志实测世界里约 29 帧原生。原生帧率上限是游戏自己定的，谁都改不了；" +
                         "能改的是显示帧数 —— 补帧把 29 帧原生翻成 58 帧显示。", Theme.Faint);
 
-            layout.StartButtons(4);
+            layout.StartButtons(3);
             if (!mount.Ready)
             {
                 var mountBtn = layout.Button("挂到这个内核", ButtonKind.Primary, "download", 150, 32);
@@ -422,7 +433,6 @@ namespace DoujieHub
             Stack.AddCard(card, layout.Y);
         }
 
-        /// <summary>把解锁器 + XeMFG 运行库 + Streamline 复制到当前选中内核的主程序旁边。</summary>
         private void MountMfg()
         {
             bool ok;
@@ -435,15 +445,20 @@ namespace DoujieHub
         /// <summary>把菜单键写进每个装了解锁器的内核的 RTX40MFG-UI.ini。</summary>
         private void ApplyMfgToggleKey(int vk)
         {
+            // 只写真正装了外挂的内核：Probe 对没装外挂的内核也会返回一个 Mount，
+            // 照写会凭空造出一个 RTX40MFG-UI.ini，让那个内核看起来像挂了一半。
             int written = 0;
             foreach (string id in AllCoreIds())
             {
                 MfgUnlocker.Mount m = MfgUnlocker.Probe(Win.Paths, id);
-                if (m == null) continue;
+                if (m == null || !m.HasUnlocker || string.IsNullOrEmpty(m.IniPath)) continue;
                 MfgUnlocker.WriteToggleKey(m.IniPath, vk);
                 written++;
             }
-            Win.SetStatus("XeSS 外挂菜单键已改成 " + MfgUnlocker.KeyName(vk) + "（写了 " + written + " 个内核）。");
+            // 解锁器退出时会把它自己面板里的键写回 ini，所以把选择记下来，启动前再写一遍。
+            Win.Prefs.Set(PrefMfgToggleKey, vk.ToString(CultureInfo.InvariantCulture));
+            Win.Prefs.Save();
+            Win.SetStatus("XeSS 外挂菜单键已改成 " + MfgUnlocker.KeyName(vk) + "（写了 " + written + " 个装了外挂的内核）。");
             Win.AppendLog("XeSS 外挂菜单键 → " + MfgUnlocker.KeyName(vk) + "（" + vk + "），写了 " + written + " 个内核的 RTX40MFG-UI.ini");
             AfterChange();
         }

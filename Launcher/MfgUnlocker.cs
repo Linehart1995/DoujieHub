@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using DoujieHub.Core;
+using SharpCompress.Common;
 
 namespace DoujieHub
 {
@@ -214,7 +216,95 @@ namespace DoujieHub
                               File.Exists(Path.Combine(m.StreamlineDir, "sl.reflex.dll")) &&
                               File.Exists(Path.Combine(m.StreamlineDir, "sl.pcl.dll"));
             m.ToggleKey = ReadToggleKey(m.IniPath);
+
             return m;
+        }
+
+        /// 解压 .7z：启动器**内置**解压（SharpCompress，纯托管），不依赖系统里装没装 7-Zip。
+        /// 只有内置解压失败时才退回系统 7z.exe。返回解压目录，失败返回 null。
+        /// </summary>
+        internal static string Extract7z(string archive, string dest)
+        {
+            if (string.IsNullOrEmpty(archive) || !File.Exists(archive)) return null;
+            try
+            {
+                Directory.CreateDirectory(dest);
+                int files = 0;
+                using (var sevenZip = SharpCompress.Archives.SevenZip.SevenZipArchive.Open(archive))
+                {
+                    foreach (var entry in sevenZip.Entries)
+                    {
+                        if (entry.IsDirectory || string.IsNullOrEmpty(entry.Key)) continue;
+                        string rel = entry.Key.Replace('/', Path.DirectorySeparatorChar);
+                        if (rel.Contains("..")) continue;
+                        string target = Path.Combine(dest, rel);
+                        string dir = Path.GetDirectoryName(target);
+                        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                        using (Stream src = entry.OpenEntryStream())
+                        using (Stream dst = File.Create(target))
+                            src.CopyTo(dst);
+                        files++;
+                    }
+                }
+                if (files > 0) return dest;
+            }
+            catch (Exception) { }
+
+            return Extract7zExternal(archive, dest);
+        }
+
+        /// <summary>内置解压失败时的兜底：系统里的 7-Zip。</summary>
+        private static string Extract7zExternal(string archive, string dest)
+        {
+            string exe = Find7z();
+            if (exe == null) return null;
+            try
+            {
+                Directory.CreateDirectory(dest);
+                var psi = new System.Diagnostics.ProcessStartInfo(exe,
+                    "x \"" + archive + "\" \"-o" + dest + "\" -y")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi))
+                {
+                    if (p == null) return null;
+                    p.WaitForExit(300000);
+                    return p.ExitCode == 0 ? dest : null;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        private static string Find7z()
+        {
+            string[] candidates =
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "7-Zip", "7z.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "7-Zip", "7z.exe"),
+                "7z.exe", "7za.exe"
+            };
+            foreach (string c in candidates)
+            {
+                try
+                {
+                    if (Path.IsPathRooted(c) && File.Exists(c)) return c;
+                    if (!Path.IsPathRooted(c))
+                    {
+                        foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(';'))
+                        {
+                            if (string.IsNullOrEmpty(dir)) continue;
+                            string p = Path.Combine(dir.Trim(), c);
+                            if (File.Exists(p)) return p;
+                        }
+                    }
+                }
+                catch (Exception) { }
+            }
+            return null;
         }
 
         /// <summary>这个 DLL 是不是解锁器：MFGUnlocker.dll 里带着 RTXMFG 的版本串。</summary>

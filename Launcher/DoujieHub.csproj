@@ -45,6 +45,8 @@
     </PackageReference>
     <!-- 反汇编器：手柄组合键自动分析用（MIT，net45/netstandard2.0 都能用） -->
     <PackageReference Include="Iced" Version="1.21.0" />
+    <!-- 内置 7z 解压：OptiScaler 上游只发 .7z，启动器不能依赖系统里装没装 7-Zip（MIT，纯托管） -->
+    <PackageReference Include="SharpCompress" Version="0.38.0" />
   </ItemGroup>
 
   <ItemGroup>
