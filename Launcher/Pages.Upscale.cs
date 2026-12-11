@@ -253,6 +253,7 @@ namespace DoujieHub
             if (!UsesCatalog)
             {
                 BuildForeignCoreCard();
+                BuildOptiScalerCard();
                 return;
             }
 
@@ -265,6 +266,91 @@ namespace DoujieHub
             BuildVsyncCard();
             BuildNativeCard();
             BuildAmdCard();
+            BuildOptiScalerCard();
+        }
+
+        /// <summary>
+        /// OptiScaler 外挂的挂 / 摘。这是唯一一处由启动器往内核 bin 里放文件的功能，
+        /// 放什么、什么时候撤，全由启动器决定，内核里没有开关。
+        /// </summary>
+        private void BuildOptiScalerCard()
+        {
+            var card = new SlateCard("XeSS 多帧生成（OptiScaler 外挂）", "layers");
+            var layout = new CardLayout(card);
+
+            OptiScalerMount.Mount mount = OptiScalerMount.Probe(Win.Paths, CoreId);
+            bool ready = OptiScalerMount.PayloadReady(Win.Paths);
+
+            string state = mount == null
+                ? "当前内核没有可挂载的主程序目录。"
+                : "当前内核：" + mount.StateText;
+            layout.Value(state, mount != null && mount.Complete ? Theme.Good : Theme.Ink, Theme.Small, 22);
+            layout.Block(OptiScalerMount.Describe(Win.Paths), Theme.Subtext, Theme.Small, 10);
+
+            layout.StartButtons();
+            var install = layout.Button("安装到当前内核", ButtonKind.Secondary, "download", 148, 32);
+            var remove = layout.Button("从本内核移除", ButtonKind.Ghost, "trash", 132, 32);
+            var open = layout.Button("打开载荷目录", ButtonKind.Ghost, "folder", 132, 32);
+            layout.EndButtons();
+            layout.StartButtons();
+            var installAll = layout.Button("安装到全部内核", ButtonKind.Secondary, "layers", 148, 32);
+            var removeAll = layout.Button("全部移除", ButtonKind.Ghost, "trash", 112, 32);
+            var guide = layout.Button("使用说明", ButtonKind.Ghost, "book", 108, 32);
+            layout.EndButtons();
+
+            layout.Note("装到内核里的就四个运行库 + 一个代理 DLL（dxgi.dll 或 winmm.dll）+ 中文配置 + D3D12 运行库，" +
+                        "一共约 53 MB。启用 = 文件在，关闭 = 文件被删掉，内核目录里不会留下任何开关项；" +
+                        "「哪些内核开着」记在启动器这边（state\\optiscaler.ini），内核更新后会自动装回去。", Theme.Faint);
+            layout.Note("进游戏按 Insert 呼出菜单：超分器选 FSR 或 XeSS、补帧输出选 XeFG 即可。" +
+                        "A 卡上它靠 fakenvapi 冒充 N 卡接口，所以帧生成要能跑起来必须留着 fakenvapi.dll。", Theme.Faint);
+            layout.Note("注意：这个 A 卡版在本机 larp-amd 上曾出现进游戏世界后设备挂起（0x887A0006），" +
+                        "和 Menyoo 同开还可能撞 0xC00000FD 栈溢出。出问题先点「从本内核移除」，内核立刻回到干净状态。", Theme.Accent);
+
+            Stack.AddCard(card, layout.Y);
+
+            install.Enabled = ready && mount != null && !mount.Complete;
+            installAll.Enabled = ready;
+            remove.Enabled = mount != null && (mount.ProxyName.Length > 0 || mount.Enabled);
+
+            install.Click += (s, e) => RunMount(() => { bool ok; return OptiScalerMount.Install(Win.Paths, CoreId, out ok); });
+            remove.Click += (s, e) => RunMount(() => { bool ok; return OptiScalerMount.Remove(Win.Paths, CoreId, out ok); });
+            open.Click += (s, e) => Win.OpenFolder(OptiScalerMount.PayloadRoot(Win.Paths));
+            guide.Click += (s, e) => Win.OpenFile(Path.Combine(OptiScalerMount.PayloadRoot(Win.Paths), "使用说明.txt"));
+            installAll.Click += (s, e) =>
+            {
+                try
+                {
+                    var log = new List<string>();
+                    int n = OptiScalerMount.InstallAll(Win.Paths, m => log.Add(m));
+                    Win.SetStatus("已把 OptiScaler 装到 " + n + " 个内核。");
+                    if (log.Count > 0) Win.AppendLog(string.Join(Environment.NewLine, log.ToArray()));
+                }
+                catch (Exception ex) { Win.SetStatus("批量安装失败：" + ex.Message); }
+                Win.RefreshAll();
+                Rebuild();
+            };
+            removeAll.Click += (s, e) =>
+            {
+                try
+                {
+                    var log = new List<string>();
+                    int n = OptiScalerMount.RemoveAll(Win.Paths, m => log.Add(m));
+                    Win.SetStatus("已从 " + n + " 个内核移除 OptiScaler。");
+                    if (log.Count > 0) Win.AppendLog(string.Join(Environment.NewLine, log.ToArray()));
+                }
+                catch (Exception ex) { Win.SetStatus("批量移除失败：" + ex.Message); }
+                Win.RefreshAll();
+                Rebuild();
+            };
+        }
+
+        /// <summary>单个内核的挂 / 摘：跑完刷状态栏并按结果重画这一页。</summary>
+        private void RunMount(Func<string> action)
+        {
+            try { Win.SetStatus(action()); }
+            catch (Exception ex) { Win.SetStatus("操作失败：" + ex.Message); }
+            Win.RefreshAll();
+            Rebuild();
         }
 
         /// <summary>不是内置 larp 的内核：这一页的 LARP_* 开关它不认，改成列它自己那一类选项。</summary>

@@ -231,6 +231,10 @@ namespace DoujieHub
             try { MenyooUpdate.SyncToCore(Win.Paths, coreId, Win.AppendLog); }
             catch (Exception ex) { Win.AppendLog("给新内核补 Menyoo 文件失败：" + ex.Message); }
 
+            // OptiScaler 是启动器挂上去的，新装的内核是干净的，这里按记录补回去。
+            try { OptiScalerMount.RestoreToCore(Win.Paths, coreId, Win.AppendLog); }
+            catch (Exception ex) { Win.AppendLog("给新内核恢复 OptiScaler 失败：" + ex.Message); }
+
             try
             {
                 InstalledCore found = _cores.Find(coreId);

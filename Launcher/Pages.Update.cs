@@ -670,11 +670,14 @@ namespace DoujieHub
                     ? "外挂：mods\\MenyooDX12.dll 与 menyooStuff 没有被新包改动。"
                     : "外挂：mods 库里没有 Menyoo，去「内置修改器」页点「下载并更新」装回。");
 
-                foreach (string dir in new[] { "mfg", "streamline" })
+                // OptiScaler 外挂是启动器挂上去的：新包会把 bin\ 里的代理 DLL 冲掉，
+                // 这里按启动器记的「哪些内核开着」自动装回去，省得用户以为失效了到处找。
+                try
                 {
-                    if (!Directory.Exists(Path.Combine(Win.Paths.BinDir, dir)))
-                        Win.AppendLog("外挂：bin\\" + dir + " 不在了，XeSS 补帧外挂需要重新挂载。");
+                    OptiScalerMount.RestoreAll(Win.Paths, Win.AppendLog);
+                    Win.AppendLog("外挂：" + OptiScalerMount.Describe(Win.Paths));
                 }
+                catch (Exception ex) { Win.AppendLog("OptiScaler 恢复失败：" + ex.Message); }
 
                 if (!File.Exists(Path.Combine(Win.Paths.BinDir, "SDL3.dll")))
                     Win.AppendLog("提示：bin\\SDL3.dll 不在。v1.2.4 起官方包不再附带它，需要手柄支持时把它放回 bin\\ 即可。");

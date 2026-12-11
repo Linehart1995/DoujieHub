@@ -4470,3 +4470,28 @@ ReVIctory / ReVIctory-ZH / Darner / VIctory Bogdy 都是从它分出去的。命
 没找到 menyooConfig.ini（先装一次 Menyoo）。 => menyooConfig.ini not found (install Menyoo first).
 
 
+
+// ---- OptiScaler 挂载卡片（画质与性能页）
+XeSS 多帧生成（OptiScaler 外挂） => XeSS Multi-Frame Generation (OptiScaler add-on)
+安装到当前内核 => Install to this core
+从本内核移除 => Remove from this core
+打开载荷目录 => Open payload folder
+安装到全部内核 => Install to all cores
+全部移除 => Remove from all
+使用说明 => Readme
+当前内核：* => This core: *
+已安装（*） => Installed (*)
+残留不完整（*），建议移除后重装 => Partially installed (*), remove and reinstall
+未安装 => Not installed
+当前内核没有可挂载的主程序目录。 => This core has no loadable program directory.
+载荷不完整：optiscaler\\ 下缺文件，功能不可用。 => Payload incomplete: files missing under optiscaler\\, feature unavailable.
+没有可挂载的内核。 => No loadable cores.
+已装 * / * 个内核。载荷在启动器自己的 optiscaler\\ 目录，内核里不留开关。 => Installed on * of * cores. The payload lives in the launcher's own optiscaler\\ folder; no switch is left inside the cores.
+装到内核里的就四个运行库 + 一个代理 DLL（dxgi.dll 或 winmm.dll）+ 中文配置 + D3D12 运行库，一共约 53 MB。启用 = 文件在，关闭 = 文件被删掉，内核目录里不会留下任何开关项；「哪些内核开着」记在启动器这边（state\\optiscaler.ini），内核更新后会自动装回去。 => What gets copied is four runtime DLLs plus one proxy DLL (dxgi.dll or winmm.dll), the Chinese config and the D3D12 runtime, about 53 MB. Enabled means the files are there; disabled means they are deleted, so no switch is ever left inside a core. Which cores are on is recorded by the launcher (state\\optiscaler.ini), and reinstalled automatically after a core update.
+进游戏按 Insert 呼出菜单：超分器选 FSR 或 XeSS、补帧输出选 XeFG 即可。A 卡上它靠 fakenvapi 冒充 N 卡接口，所以帧生成要能跑起来必须留着 fakenvapi.dll。 => Press Insert in game to open the menu: pick FSR or XeSS as the upscaler and XeFG as the frame-generation output. On AMD cards fakenvapi fakes the NVIDIA interfaces, so fakenvapi.dll must stay in place for frame generation to work.
+注意：这个 A 卡版在本机 larp-amd 上曾出现进游戏世界后设备挂起（0x887A0006），和 Menyoo 同开还可能撞 0xC00000FD 栈溢出。出问题先点「从本内核移除」，内核立刻回到干净状态。 => Note: this AMD build once hung the device on larp-amd after entering the game world (0x887A0006), and running it together with Menyoo could hit a 0xC00000FD stack overflow. If anything goes wrong, click Remove from this core and the core is clean again immediately.
+已把 OptiScaler 装到 * 个内核。 => OptiScaler installed on * cores.
+已从 * 个内核移除 OptiScaler。 => OptiScaler removed from * cores.
+批量安装失败：* => Bulk install failed: *
+批量移除失败：* => Bulk remove failed: *
+操作失败：* => Operation failed: *

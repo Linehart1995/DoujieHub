@@ -86,6 +86,16 @@ namespace DoujieHub
                 return;
             }
 
+            // OptiScaler 挂载的命令行入口，和「画质与性能」页那几个按钮走同一个模块：
+            //   --optiscaler status
+            //   --optiscaler install <内核id> | remove <内核id>
+            //   --optiscaler install-all | remove-all
+            if (args != null && args.Length >= 2 && args[0] == "--optiscaler")
+            {
+                RunOptiScaler(args);
+                return;
+            }
+
             TrySetDpiAwareness();
 
             Application.EnableVisualStyles();
@@ -245,6 +255,97 @@ namespace DoujieHub
                 File.WriteAllText(outPath, text.ToString());
             }
             catch (Exception) { }
+        }
+
+        /// <summary>
+        /// OptiScaler 挂载的无界面入口。和「画质与性能」页那几个按钮调用的是同一套模块函数，
+        /// 所以这里跑通就等于界面上的按钮跑通。
+        /// </summary>
+        private static void RunOptiScaler(string[] args)
+        {
+            var text = new System.Text.StringBuilder();
+            int code = 0;
+            try
+            {
+                AppPaths paths = AppPaths.FromBaseDirectory();
+                string verb = args.Length > 1 ? args[1].ToLowerInvariant() : "status";
+                string coreId = args.Length > 2 ? args[2] : null;
+
+                text.AppendLine("载荷目录：" + OptiScalerMount.PayloadRoot(paths));
+                text.AppendLine("载荷完整：" + (OptiScalerMount.PayloadReady(paths) ? "是" : "否"));
+                text.AppendLine("状态文件：" + OptiScalerMount.StatePath(paths));
+                text.AppendLine("记录为启用：" + string.Join(", ", OptiScalerMount.EnabledCores(paths).ToArray()));
+                text.AppendLine(OptiScalerMount.Describe(paths));
+                text.AppendLine();
+
+                bool ok;
+                switch (verb)
+                {
+                    case "install":
+                        text.AppendLine(OptiScalerMount.Install(paths, coreId, out ok));
+                        if (!ok) code = 2;
+                        break;
+                    case "remove":
+                        text.AppendLine(OptiScalerMount.Remove(paths, coreId, out ok));
+                        if (!ok) code = 2;
+                        break;
+                    case "install-all":
+                        {
+                            var log = new List<string>();
+                            int n = OptiScalerMount.InstallAll(paths, m => log.Add(m));
+                            foreach (string s in log) text.AppendLine("· " + s);
+                            text.AppendLine("成功：" + n + " 个内核。");
+                        }
+                        break;
+                    case "remove-all":
+                        {
+                            var log = new List<string>();
+                            int n = OptiScalerMount.RemoveAll(paths, m => log.Add(m));
+                            foreach (string s in log) text.AppendLine("· " + s);
+                            text.AppendLine("已移除：" + n + " 个内核。");
+                        }
+                        break;
+                    case "restore-all":
+                        OptiScalerMount.RestoreAll(paths, s => text.AppendLine("· " + s));
+                        text.AppendLine("恢复完成。");
+                        break;
+                    default:
+                        foreach (OptiScalerMount.Mount m in OptiScalerMount.All(paths))
+                        {
+                            text.AppendLine(m.CoreId + "\t" + m.CoreTitle + "\t" + m.StateText +
+                                            "\t启用记录=" + (m.Enabled ? "1" : "0") +
+                                            "\t目录=" + m.ProgramDir);
+                        }
+                        break;
+                }
+
+                text.AppendLine();
+                text.AppendLine("---- 操作后 ----");
+                foreach (OptiScalerMount.Mount m in OptiScalerMount.All(paths))
+                {
+                    text.AppendLine(m.CoreId + "\t" + m.StateText + "\t目录=" + m.ProgramDir);
+                }
+            }
+            catch (Exception ex)
+            {
+                text.AppendLine("失败：" + ex);
+                code = 1;
+            }
+
+            string outPath = null;
+            for (int i = 1; i + 1 < args.Length; i++)
+                if (args[i] == "--out") outPath = args[i + 1];
+            Console.Write(text.ToString());
+            if (!string.IsNullOrEmpty(outPath))
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(outPath));
+                    File.WriteAllText(outPath, text.ToString(), new System.Text.UTF8Encoding(true));
+                }
+                catch (Exception) { }
+            }
+            Environment.ExitCode = code;
         }
 
         private static void RunLinkData(string[] args)
